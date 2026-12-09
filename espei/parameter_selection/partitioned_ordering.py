@@ -8,7 +8,7 @@ In a partitioned model, the Gibbs energy of the ordered phase is
     G = G^\\mathrm{dis}(x) + \\Delta G^\\mathrm{ord}(y)
 
 where :math:`\\Delta G^\\mathrm{ord}(y) = G^\\mathrm{ord}(y) - G^\\mathrm{ord}(y = x)`
-following Connetable *et al.* (see ``pycalphad.Model.atomic_ordering_energy``).
+following Connetable *et al.* (see ``pycalphad.Model``).
 The endmember Gibbs energy parameters of the ordered phase are the ordering
 energies. Because :math:`G^\\mathrm{ord}(y = x)` couples every ordering
 parameter at every ordered configuration, all symmetry-distinct ordered
@@ -27,8 +27,8 @@ The strategy is:
    of the ordered phase (user-supplied or inferred for known parent phases).
 3. For each binary subsystem with data, generate the symmetry-distinct ordered
    endmember configurations and add symbolic parameters for them.
-4. Build the linear system relating the parameters (via the atomic ordering
-   energy contribution) to the enthalpy data of the ordered configurations
+4. Build the linear system relating the parameters (via the ordering
+   energy) to the enthalpy data of the ordered configurations
    with the fitted disordered energy subtracted, and solve it.
 
 Only substitutional partitioned models are fit. Interstitial sublattices are
@@ -250,8 +250,7 @@ def _fit_ordering_parameters_subsystem(dbf, phase_name, components, symmetry, da
         # The response vector is the data with the disordered part of the
         # partitioned model subtracted, i.e. the target ordering energies.
         # The model must be built before the ordering parameters are added so
-        # that the atomic ordering contribution contains only parameters that
-        # are already fit.
+        # that its Gibbs energy contains only parameters that are already fit.
         # The pure element reference (GHSER) symbols must be set to zero for
         # _FORM data, but pycalphad does not propagate the `parameters`
         # argument to the disordered model that it builds internally for
@@ -276,8 +275,8 @@ def _fit_ordering_parameters_subsystem(dbf, phase_name, components, symmetry, da
         sample_condition_dicts = get_sample_condition_dicts(calculate_dict, config_tup, phase_name)
         response_vector = fitting_step.get_response_vector(fixed_model, [0], desired_data, sample_condition_dicts)
         # Add symbolic parameters for the new configurations and build the
-        # feature matrix from the atomic ordering energy contribution, which
-        # is linear in the parameters.
+        # feature matrix from the Gibbs energy, which is linear in the
+        # parameters.
         symbol_names = []
         for config in new_configs:
             symbol_name = get_next_symbol(dbf)
@@ -287,7 +286,7 @@ def _fit_ordering_parameters_subsystem(dbf, phase_name, components, symmetry, da
                 dbf.add_parameter(fitting_step.parameter_name, phase_name, tuple(map(tuplify, symmetric_config)), 0, Symbol(symbol_name))
         # Passing a list of parameters keeps the symbols symbolic in the model
         ordering_model = model_class(dbf, comps, phase_name, parameters=symbol_names)
-        ordering_energy = ordering_model.models['ord']
+        ordering_energy = ordering_model.ast
         features = [fitting_step.transform_feature(ordering_energy.diff(Symbol(symbol_name))) for symbol_name in symbol_names]
         feature_matrix = _build_feature_matrix(sample_condition_dicts, features)
         weights = np.asarray(calculate_dict['weights'], dtype=np.float64)
